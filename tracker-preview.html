@@ -661,11 +661,11 @@ select.att-Excused{background:var(--amber-soft);color:var(--amber);font-weight:6
 .pbar{height:6px;border-radius:99px;background:var(--line-2);overflow:hidden;min-width:60px;display:block}
 .pbar i{display:block;height:100%;background:var(--green);border-radius:99px}
 .pdot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;vertical-align:middle}
-table.lst{width:100%;border-collapse:collapse}
-.lst th{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
-.lst td{padding:10px 12px;border-bottom:1px solid var(--line-2);vertical-align:middle}
-.lst tbody tr{cursor:pointer}.lst tbody tr:hover{background:var(--surface-2)}
-.lst tbody tr:last-child td{border-bottom:0}
+table.dtab{width:100%;border-collapse:collapse}
+.dtab th{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dtab td{padding:10px 12px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.dtab tbody tr{cursor:pointer}.dtab tbody tr:hover{background:var(--surface-2)}
+.dtab tbody tr:last-child td{border-bottom:0}
 .stabs{display:flex;gap:2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .stab{border:0;background:none;padding:9px 12px;font:500 14px var(--sans);color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
 .stab:hover{color:var(--ink)}
@@ -1059,7 +1059,7 @@ function drawer(){
 function vOverview(){
   var td=todayISO(),open=S.tasks.filter(isOpenTask),late=open.filter(function(t){return t.due&&t.due<td;}),soon=open.filter(function(t){return t.due&&t.due>=td&&t.due<=isoAdd(td,14);});
   var active=S.projects.filter(function(p){return ["Approved","In progress","Delayed"].indexOf(p.status)>=0;}).length,prop=S.projects.filter(function(p){return p.status==="Proposed";});
-  var nextM=sortMeetings().filter(function(m){return m.status!=="Closed";})[0];
+  var nextM=sortMeetings().filter(function(m){return m.status!=="Closed"&&(!m.date||m.date>=td);})[0];
   var evs=S.activities.filter(function(a){return a.date&&a.date>=td&&a.status!=="Cancelled";}).sort(function(a,b){return a.date<b.date?-1:1;});
   var up=[];
   evs.forEach(function(a){up.push({d:a.date,t:a.title||"Activity",k:"ev",a:"nav",v:"calendar"});});
@@ -1075,7 +1075,7 @@ function vOverview(){
    '<div class="kpi"><div class="l">Next event</div><div class="v sm">'+(evs[0]?h(fmtDate(evs[0].date)):"—")+'</div><div class="d">'+(evs[0]?h(evs[0].title):"Nothing scheduled")+'</div></div>'+
    '<div class="kpi"><div class="l">Next meeting</div><div class="v sm">'+(nextM?h(nextM.id):"—")+'</div><div class="d">'+(nextM?(nextM.date?h(fmtDate(nextM.date)):"Date not set yet"):"None planned")+'</div></div></div>'+
    '<div class="cols"><div class="panel"><div class="ph"><h2>Needs attention</h2>'+(late.length?chip(late.length+" overdue","red"):'')+'<span class="sp"></span><button class="btn ghost sm" data-a="nav" data-v="tasks">All tasks →</button></div><div class="pb">'+
-     (late.length||soon.length?late.concat(soon).map(trow).join(""):'<div class="empty">Nothing overdue or due in the next two weeks.</div>')+'</div></div>'+
+     (late.length||soon.length?late.concat(soon).sort(function(x,y){return x.due<y.due?-1:1;}).map(trow).join(""):'<div class="empty">Nothing overdue or due in the next two weeks.</div>')+'</div></div>'+
    '<div class="panel"><div class="ph"><h2>Coming up</h2><span class="sp"></span><button class="btn ghost sm" data-a="nav" data-v="calendar">Calendar →</button></div><div class="pb">'+
      (up.length?'<div class="tline">'+up.map(function(e){return '<div class="ev '+e.k+'" data-a="'+e.a+'" data-v="'+h(e.v)+'"><div class="w">'+h(fmtDate(e.d))+'</div><div>'+h(e.t)+'</div></div>';}).join("")+'</div>':'<div class="empty">Nothing dated yet.</div>')+'</div></div></div>'+
    '<div class="cols"><div class="panel"><div class="ph"><h2>Projects by pillar</h2><span class="sp"></span><button class="btn ghost sm" data-a="nav" data-v="projects">All projects →</button></div><div class="pb">'+pil+'</div></div>'+
@@ -1125,7 +1125,7 @@ function vProject(p){
 function vMeetingList(){
   var list=sortMeetings().slice().reverse();
   return pageHead("Meetings","Agendas, attendance and minutes for every meeting.",'<button class="btn primary" data-a="add-meeting">+ Meeting</button>')+
-   '<div class="panel">'+(list.length?'<table class="lst"><thead><tr><th style="width:70px">No.</th><th>Meeting</th><th>Date</th><th>Venue</th><th style="width:80px">Items</th><th style="width:110px">Status</th><th style="width:150px">Documents</th></tr></thead><tbody>'+list.map(function(m){var d=m.agenda.filter(function(a){return a.done;}).length;
+   '<div class="panel">'+(list.length?'<table class="dtab"><thead><tr><th style="width:70px">No.</th><th>Meeting</th><th>Date</th><th>Venue</th><th style="width:80px">Items</th><th style="width:110px">Status</th><th style="width:150px">Documents</th></tr></thead><tbody>'+list.map(function(m){var d=m.agenda.filter(function(a){return a.done;}).length;
      return '<tr data-a="goto-meeting" data-v="'+m.id+'"><td><span class="idtag">'+m.id+'</span></td><td><b>'+h(m.title||"Untitled meeting")+'</b><div class="muted" style="font-size:12px">'+h(m.type||"")+'</div></td><td style="white-space:nowrap">'+(m.date?h(fmtDate(m.date)):'<span class="muted">—</span>')+(m.time?' <span class="muted">· '+h(endTime(m.time,0))+'</span>':'')+'</td><td>'+(m.venue?h(m.venue):'<span class="muted">—</span>')+'</td><td class="mono">'+d+'/'+m.agenda.length+'</td><td>'+chip(m.status,MCOL[m.status]||"gray")+'</td>'+
       '<td style="white-space:nowrap"><button class="btn ghost sm" data-a="doc-open" data-v="m|'+m.id+'|agenda">Agenda</button><button class="btn ghost sm" data-a="doc-open" data-v="m|'+m.id+'|minutes">Minutes</button></td></tr>';}).join("")+'</tbody></table>':'<div class="empty">No meetings yet. Click + Meeting to start one.</div>')+'</div>';
 }
@@ -1630,7 +1630,7 @@ function vProjects(){
       return '<div class="col"><h4><span>'+st+'</span><span class="mono">'+ps.length+'</span></h4><div class="cards">'+ps.map(function(p){var pr=projProgress(p);
         return '<div class="bcard"><span style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span class="idtag">'+p.id+'</span>'+'<span>'+'<button class="btn ghost sm" data-a="pmv" data-col="1" data-v="'+p.id+'" data-d="-1" title="Move up" aria-label="Move '+p.id+' up">↑</button><button class="btn ghost sm" data-a="pmv" data-col="1" data-v="'+p.id+'" data-d="1" title="Move down" aria-label="Move '+p.id+' down">↓</button>'+delBtn("project:"+p.id,"Delete")+'</span></span><span class="n">'+h(p.name)+kindTag(p)+'</span><span class="s">'+(p.category?h(p.category):'<span style="color:var(--amber)">No category</span>')+'</span><span class="s">'+(p.lead?h(pname(p.lead)):'<span style="color:var(--amber)">No lead yet</span>')+' · <span class="mono">'+pr[0]+'/'+pr[1]+'</span> tasks</span><span class="s">Proposed month: '+(projMonthLabel(p.id)?'<b>'+h(projMonthLabel(p.id))+'</b>':'<span style="color:var(--amber)">not set</span>')+'</span>'+decLine(p.id,true)+sel("project",p.id,"status",optsList(PROJ_ST,p.status),{r:1,cls:"boxed",aria:"Move to status"})+'</div>';}).join("")+'</div></div>';}).join("")+'</div>';
   } else {
-    body=list.length?'<div class="scroll"><table class="lst"><thead><tr><th style="width:90px">ID</th><th>Project</th><th>Lead</th><th>Month</th><th style="width:140px">Tasks</th><th style="width:130px">Latest decision</th><th style="width:110px">Status</th></tr></thead><tbody>'+list.map(projRow).join("")+'</tbody></table></div>':'<div class="empty">No projects match these filters.</div>';
+    body=list.length?'<div class="scroll"><table class="dtab"><thead><tr><th style="width:90px">ID</th><th>Project</th><th>Lead</th><th>Month</th><th style="width:140px">Tasks</th><th style="width:130px">Latest decision</th><th style="width:110px">Status</th></tr></thead><tbody>'+list.map(projRow).join("")+'</tbody></table></div>':'<div class="empty">No projects match these filters.</div>';
   }
   return '<div class="panel"><div class="ph"><h2>Project pipeline</h2><span class="muted">'+list.length+' of '+S.projects.length+' shown</span></div><div class="pb" style="display:flex;flex-direction:column;gap:12px">'+tb+(U.newProj==="__projects"?newProjForm():'')+(S.projects.length?body:(U.newProj?'':'<div class="empty">No projects yet. Click <b>+ Project</b>, choose an EMPOWER category, and the ID is generated for you.</div>'))+'</div></div>';
 }
