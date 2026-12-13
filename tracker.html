@@ -678,6 +678,8 @@ table.dtab{width:100%;border-collapse:collapse}
 .agbar{display:flex;align-items:center;gap:6px}
 .ag.collapsed .ag-body{display:none}
 .ag.collapsed .ag-top{padding-bottom:10px}
+.defer-t{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin-right:4px}
+.ag.deferred{opacity:.72;border-style:dashed}
 .ag-sum{font-size:12px;color:var(--muted);white-space:nowrap;margin-right:4px}
 .ag-car{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:4px 7px;border-radius:6px}
 .ag-car:hover{background:var(--surface-2);color:var(--ink)}
@@ -1480,7 +1482,7 @@ function agendaCard(m,a,closed){
   var tks=S.tasks.filter(function(t){return t.agendaId===a.id&&!(t.sub&&sids.indexOf(t.sub)>=0);});
   var approved=m.agendaStatus==="Approved", now=approved&&!closed&&m.current===a.id;
   var cls="ag"+(a.done?" done":"")+(a.carried?" carried":"")+(now?" now":"");
-  U.agOpen=U.agOpen||{};var isOpen=Object.prototype.hasOwnProperty.call(U.agOpen,a.id)?U.agOpen[a.id]:(now||!a.title||!!(U.focus&&U.focus[1]===a.id));if(!isOpen)cls+=" collapsed";
+  U.agOpen=U.agOpen||{};var isOpen=Object.prototype.hasOwnProperty.call(U.agOpen,a.id)?U.agOpen[a.id]:(now||!a.title||!!(U.focus&&U.focus[1]===a.id));if(!isOpen)cls+=" collapsed";if(a.defer)cls+=" deferred";
   var nSub=(a.disc||[]).filter(function(x){return x.p;}).length,nRes=(a.resolutions||[]).filter(Boolean).length,nTk=S.tasks.filter(function(t){return t.agendaId===a.id;}).length,nPj=a.projectIds.length;
   var agSum='<span class="ag-sum">'+[nSub?nSub+" subpoint"+(nSub>1?"s":""):"",nRes?nRes+" resolution"+(nRes>1?"s":""):"",nTk?nTk+" task"+(nTk>1?"s":""):"",nPj?nPj+" project"+(nPj>1?"s":""):"",a.owner?pname(a.owner):""].filter(Boolean).map(h).join(" · ")+'</span>';
   var agCar='<button class="ag-car" data-a="ag-tog" data-v="'+a.id+'" data-o="'+(isOpen?1:0)+'" aria-expanded="'+isOpen+'" title="'+(isOpen?"Collapse":"Open")+' this item">'+(isOpen?"▾":"▸")+'</button>';
@@ -1489,7 +1491,7 @@ function agendaCard(m,a,closed){
    '<input type="checkbox" class="tick" data-e="agenda" data-id="'+a.id+'" data-f="done" data-r="1" aria-label="Done: '+h(a.title)+'"'+(a.done?" checked":"")+(lock?" disabled":"")+'>'+
    (lock||MODE==="readonly"?'<span class="idtag">'+a.id+'</span>':'<span class="idtag grip" draggable="true" data-drag="ag|'+a.id+'" title="Drag to move this item (also between Unfinished business, the agenda and Other matters)">⠿ '+a.id+'</span>')+
    '<input class="f title ag-title" data-e="agenda" data-id="'+a.id+'" data-f="title" value="'+h(a.title)+'" placeholder="Agenda item" aria-label="Agenda item title">'+
-   '<span class="ag-tools">'+agSum+(now?chip("Now discussing","green"):"")+(a.addedLater?chip("Added at meeting","blue"):"")+(approved&&!closed&&!now&&!a.done&&!a.carried?'<button class="btn ghost sm" data-a="take-up" data-v="'+a.id+'">Take up now</button>':"")+(a.carried?chip("Carried to "+a.carriedTo,"amber"):"")+(!lock?'<button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="-1" title="Move up"'+(idx===0?" disabled":"")+'>↑</button><button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="1" title="Move down"'+(idx===grp.length-1?" disabled":"")+'>↓</button>'+delBtn("agenda:"+a.id):"")+agCar+'</span></div><div class="ag-body">';
+   '<span class="ag-tools">'+(a.defer?chip("Deferred to the next meeting","amber"):'')+agSum+(!lock?'<label class="defer-t" title="Keep this item for the next meeting: it is left out of this meeting’s agenda and minutes, and moves to the next meeting when this one is closed"><input type="checkbox" data-e="agenda" data-id="'+a.id+'" data-f="defer" data-r="1"'+(a.defer?" checked":"")+'> Defer</label>':'')+(now?chip("Now discussing","green"):"")+(a.addedLater?chip("Added at meeting","blue"):"")+(approved&&!closed&&!now&&!a.done&&!a.carried?'<button class="btn ghost sm" data-a="take-up" data-v="'+a.id+'">Take up now</button>':"")+(a.carried?chip("Carried to "+a.carriedTo,"amber"):"")+(!lock?'<button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="-1" title="Move up"'+(idx===0?" disabled":"")+'>↑</button><button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="1" title="Move down"'+(idx===grp.length-1?" disabled":"")+'>↓</button>'+delBtn("agenda:"+a.id):"")+agCar+'</span></div><div class="ag-body">';
   if(a.carriedFrom)s+='<div class="from">Carried from '+h(a.carriedFrom)+'</div>';
   s+='<div class="ag-sub">'+
    '<label class="lab">Responsible'+sel("agenda",a.id,"owner",peopleOpts(a.owner),{cls:a.owner?"":"unset"})+'</label>'+
@@ -1956,7 +1958,7 @@ function docMinutes(m){
   B.quorum='<p>'+(tot?'The '+h(m.secRole||"Secretary")+' noted that '+pres.length+' of '+tot+' '+(m.type==="General Membership Meeting"?"expected attendees":"officers")+' were present'+(m.quorum==="Declared"?', and the presiding officer declared the presence of a quorum.':m.quorum==="Not declared"?'; no quorum was declared.':'.'):'<span class="tbd">Attendance not yet recorded.</span>')+'</p>';
   B.agenda='<p>'+(m.agendaStatus==="Approved"?(m.agendaMovedBy?'On motion of '+h(pname(m.agendaMovedBy))+(m.agendaSecondedBy?', duly seconded by '+h(pname(m.agendaSecondedBy)):'')+', the':'The')+' agenda was approved'+(m.agendaNote?' with the following amendment(s): '+h(m.agendaNote)+'.':' as presented.'):'<span class="tbd">The agenda has not yet been approved.</span>')+'</p>';
   B.prev=m.prevMinutes?'<p>'+rt(m.prevMinutes)+'</p>':null;
-  var ub=m.agenda.filter(function(a){return itemSec(a)==="unfinished";}),reg=m.agenda.filter(function(a){return itemSec(a)==="business";}),oth=m.agenda.filter(function(a){return itemSec(a)==="others";});
+  var ub=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="unfinished";}),reg=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="business";}),oth=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="others";});
   B.unfinished=ub.length?ub.map(function(a,i){return itemMinutes(a,letterOf(i));}).join(""):null;
   B.business=reg.length?reg.map(function(a,i){return itemMinutes(a,letterOf(i));}).join(""):'<p class="none">No agenda items.</p>';
   var om=(m.others||[]).filter(Boolean);
@@ -1981,7 +1983,7 @@ function docAgenda(m){
     return '<div class="item"><div class="item-h"><span class="lt">'+letterOf(i)+'.</span><span>'+(a.title?h(a.title):'<span class="tbd">Untitled item</span>')+'</span></div><div class="body"><p class="small">'+info.join(" · ")+'</p>'+
       (function(){var sp=(a.disc||[]).filter(function(x){return x.p||(x.kids||[]).some(function(c){return c.p;});});return sp.length?'<ol class="dr">'+sp.map(function(x){var kp=(x.kids||[]).map(function(c){return c.p;}).filter(Boolean);return '<li>'+rt(x.p)+(kp.length?'<ol class="dr2">'+kp.map(function(p){return '<li>'+rt(p)+'</li>';}).join("")+'</ol>':'')+'</li>';}).join("")+'</ol>':'';})()+'</div></div>';
   }
-  var ubA=m.agenda.filter(function(a){return itemSec(a)==="unfinished";}),regA=m.agenda.filter(function(a){return itemSec(a)==="business";}),othA=m.agenda.filter(function(a){return itemSec(a)==="others";});
+  var ubA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="unfinished";}),regA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="business";}),othA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="others";});
   var aom=(m.others||[]).filter(Boolean),aan=(m.annc||[]).filter(Boolean);
   var BA={call:"",quorum:"",agenda:"",prev:S.meetings.some(function(x){return x.id!==m.id&&x.type===m.type&&x.status==="Closed";})?"":null,
     unfinished:ubA.length?ubA.map(it).join(""):null,business:regA.length?regA.map(it).join(""):'<p class="none">No agenda items yet.</p>',
@@ -1989,7 +1991,7 @@ function docAgenda(m){
     annc:aan.length?'<ul class="pts">'+aan.map(function(x){return '<li>'+rt(x)+'</li>';}).join("")+'</ul>':null,next:null,adjourn:""};
   var TA={call:"Call to Order",quorum:"Determination of Quorum",agenda:"Approval of the Agenda",prev:"Approval of the Previous Minutes",unfinished:"Matters Arising / Unfinished Business",business:ubA.length?"New Business":"Matters for Discussion",others:"Other Matters",annc:"Announcements",adjourn:"Adjournment"};
   var secs=[];secPlan(m).forEach(function(s){if(secOff(m,s))return;if(s.custom){if(!s.t&&!s.x)return;secs.push([s.t||"Untitled section",s.x?'<div class="rt">'+rt(s.x)+'</div>':""]);return;}if(BA[s.k]==null)return;secs.push([s.t||TA[s.k],BA[s.k]]);});
-  var mins=m.agenda.reduce(function(s,a){return s+(+a.mins||0);},0);
+  var mins=m.agenda.reduce(function(s,a){return s+(a.defer?0:(+a.mins||0));},0);
   var body=(approved?'<p class="small" style="text-align:center">Approved '+(m.agendaMovedBy?'on motion of '+h(pname(m.agendaMovedBy))+(m.agendaSecondedBy?', seconded by '+h(pname(m.agendaSecondedBy)):''):'by the body')+(m.agendaNote?'; amendments: '+h(m.agendaNote):'')+'.</p>':'')+
    '<h3>Order of Business</h3>'+
    secs.map(function(s,i){return '<h3><span class="rn">'+(ROMAN[i]||String(i+1))+'.</span>'+h(s[0])+'</h3>'+(s[1]?'<div class="sec-b">'+s[1]+'</div>':'');}).join("")+
@@ -2243,7 +2245,7 @@ function del(key){
 }
 function closeMeeting(mid){
   var m=meeting(mid);if(!m)return;
-  var open=m.agenda.filter(function(a){return !a.done;});
+  var open=m.agenda.filter(function(a){return !a.done||a.defer;});
   if(open.length){
     var sel=document.getElementById("carryto"),tid=sel?sel.value:"__new",t=tid==="__new"?newMeeting(m.type):meeting(tid);
     if(tid==="__new")t.createdByClose=m.id;
