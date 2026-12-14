@@ -381,7 +381,7 @@ select.st-Tentative{background:var(--amber-soft);color:var(--amber);font-weight:
 .dres{margin-left:22px;padding:6px 8px;border-left:3px solid var(--green);background:var(--green-soft);border-radius:0 6px 6px 0;display:flex;flex-direction:column;gap:4px}
 .bul.res{color:var(--green-ink)}
 .fu-tick{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);white-space:nowrap;cursor:pointer;padding:0 4px}
-.lst-row:has(.fu-tick){grid-template-columns:22px minmax(0,1fr) auto auto}
+.lst-row:has(.fu-tick){grid-template-columns:22px minmax(0,1fr) auto auto}.dblock.deferred>.lst-row,.dblock.deferred>.dres,.dkid.deferred{opacity:.6}.dblock.deferred .f.dp,.dkid.deferred .f.dp{text-decoration:line-through;text-decoration-color:var(--muted)}
 .fu-ov{position:fixed;inset:0;background:rgba(10,20,35,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .fu-dlg{background:var(--surface);color:var(--ink);border-radius:12px;max-width:540px;width:100%;padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;max-height:85vh;overflow:auto}
 .fu-dlg h3{margin:0;color:var(--navy);font-size:17px}
@@ -678,6 +678,8 @@ table.dtab{width:100%;border-collapse:collapse}
 .agbar{display:flex;align-items:center;gap:6px}
 .ag.collapsed .ag-body{display:none}
 .ag.collapsed .ag-top{padding-bottom:10px}
+.defer-t{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin-right:4px}
+.ag.deferred{opacity:.72;border-style:dashed}
 .ag-sum{font-size:12px;color:var(--muted);white-space:nowrap;margin-right:4px}
 .ag-car{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:4px 7px;border-radius:6px}
 .ag-car:hover{background:var(--surface-2);color:var(--ink)}
@@ -1373,11 +1375,11 @@ function resBox(rows,key,attr,delA,addA,label,lock){
 function motBox(a,x,lock){if(!x.id||!((x.r||[]).some(Boolean)||x.mv||x.sc))return "";var k=a.id+"|"+x.id;
   if(!x.mv&&!x.sc&&!U.open["mot:"+k])return lock?"":'<button class="btn ghost sm lst-add mot-add" data-a="toggle" data-v="mot:'+h(k)+'">+ Moved / seconded</button>';
   return '<div class="dmot"><label>Moved by<select class="f boxed" data-smv="'+h(k+"|mv")+'"'+(lock?" disabled":"")+'>'+peopleOpts(x.mv)+'</select></label><label>Seconded by<select class="f boxed" data-smv="'+h(k+"|sc")+'"'+(lock?" disabled":"")+'>'+peopleOpts(x.sc)+'</select></label></div>';}
-function fuTick(a,x){return x.id?'<label class="fu-tick" title="Bring this up again at the next meeting"><input type="checkbox" data-fu="'+h(a.id+"|"+x.id)+'"'+(x.fu?" checked":"")+(a.carried||MODE==="readonly"?" disabled":"")+'> Follow up</label>':'';}
+function fuTick(a,x){var dis=a.carried||MODE==="readonly";return x.id?'<label class="fu-tick" title="Bring this up again at the next meeting"><input type="checkbox" data-fu="'+h(a.id+"|"+x.id)+'"'+(x.fu?" checked":"")+(dis||x.defer?" disabled":"")+'> Follow up</label><label class="fu-tick" title="Keep this subpoint for the next meeting: it is left out of this meeting’s agenda and minutes, and is offered for the next meeting"><input type="checkbox" data-dfr="'+h(a.id+"|"+x.id)+'"'+(x.defer?" checked":"")+(dis?" disabled":"")+'> Defer</label>':'';}
 function gripNum(kind,a,x,label,lock){return lock||!x.id||MODE==="readonly"?'<span class="bul num">'+label+'</span>':'<span class="bul num grip" draggable="true" data-drag="'+kind+'|'+h(a.id)+'|'+h(x.id)+'" title="Drag to move this subpoint">'+label+'</span>';}
 function kidEditor(a,x,i,lock){
   return (x.kids||[]).map(function(c,ci){var k=a.id+"|"+i+"|"+ci,lab=(i+1)+kidLetter(ci);var rr=(c.r&&c.r.length)?c.r:(lock?[]:[""]);
-    return '<div class="dkid"'+(lock||!c.id?'':' data-drop="kd|'+h(a.id)+'|'+h(c.id)+'"')+'><div class="lst-row">'+gripNum("kd",a,c,kidLetter(ci)+'.',lock)+'<input class="f dp" data-kp="'+h(k)+'" value="'+h(c.p)+'" placeholder="Subpoint under '+(i+1)+' (e.g. CMA Review)" aria-label="Subpoint '+lab+'"'+(lock?" disabled":"")+'><span class="dtools">'+fuTick(a,c)+(lock?'':'<button class="btn ghost sm" data-a="kp-del" data-v="'+h(k)+'" title="Remove this subpoint and its resolutions (its tasks move to the item)">✕</button>')+'</span></div>'+
+    return '<div class="dkid'+(c.defer?' deferred':'')+'"'+(lock||!c.id?'':' data-drop="kd|'+h(a.id)+'|'+h(c.id)+'"')+'><div class="lst-row">'+gripNum("kd",a,c,kidLetter(ci)+'.',lock)+'<input class="f dp" data-kp="'+h(k)+'" value="'+h(c.p)+'" placeholder="Subpoint under '+(i+1)+' (e.g. CMA Review)" aria-label="Subpoint '+lab+'"'+(lock?" disabled":"")+'><span class="dtools">'+fuTick(a,c)+(lock?'':'<button class="btn ghost sm" data-a="kp-del" data-v="'+h(k)+'" title="Remove this subpoint and its resolutions (its tasks move to the item)">✕</button>')+'</span></div>'+
       resBox(rr,k,"data-kr","kr-del","kr-add",lab,lock)+motBox(a,c,lock)+subTaskBox(a,c,lock)+'</div>';}).join("")+
     (lock?'':'<button class="btn ghost sm lst-add kid-add" data-a="kp-add" data-v="'+h(a.id+"|"+i)+'">+ Subpoint under '+(i+1)+'</button>');
 }
@@ -1386,7 +1388,7 @@ function discEditor(a,lock){
   var d=a.disc||[];var rows=d.length?d:(lock?[]:[{p:"",r:[]}]);
   return '<div class="dlist"><div class="lst-h">Subpoints, resolutions &amp; tasks'+(d.length?' <span class="mono muted">'+d.length+'</span>':'')+'<span class="dhint" title="Drag a number to move a subpoint (it takes the level where you drop it) · Enter: subpoint → resolution → next resolution · Shift+Enter: new line · **bold** · _italic_ · start a line with - for bullets">Tips ⓘ</span></div>'+
    rows.map(function(x,i){var rr=(x.r&&x.r.length)?x.r:(lock?[]:[""]);var k=a.id+"|"+i;
-     return '<div class="dblock"'+(lock||!x.id?'':' data-drop="sp|'+h(a.id)+'|'+h(x.id)+'"')+'><div class="lst-row">'+gripNum("sp",a,x,(i+1)+'.',lock)+'<input class="f dp" data-dp="'+h(k)+'" value="'+h(x.p)+'" placeholder="Subpoint (e.g. Venue)" aria-label="Subpoint '+(i+1)+'"'+(lock?" disabled":"")+'><span class="dtools">'+fuTick(a,x)+(lock?'':'<button class="btn ghost sm" data-a="dp-del" data-v="'+h(k)+'" title="Remove this subpoint, its own subpoints and resolutions (tasks move to the item)">✕</button>')+'</span></div>'+
+     return '<div class="dblock'+(x.defer?' deferred':'')+'"'+(lock||!x.id?'':' data-drop="sp|'+h(a.id)+'|'+h(x.id)+'"')+'><div class="lst-row">'+gripNum("sp",a,x,(i+1)+'.',lock)+'<input class="f dp" data-dp="'+h(k)+'" value="'+h(x.p)+'" placeholder="Subpoint (e.g. Venue)" aria-label="Subpoint '+(i+1)+'"'+(lock?" disabled":"")+'><span class="dtools">'+fuTick(a,x)+(lock?'':'<button class="btn ghost sm" data-a="dp-del" data-v="'+h(k)+'" title="Remove this subpoint, its own subpoints and resolutions (tasks move to the item)">✕</button>')+'</span></div>'+
       resBox(rr,k,"data-dr","dr-del","dr-add",String(i+1),lock)+motBox(a,x,lock)+subTaskBox(a,x,lock)+
       '<div class="dkids">'+kidEditor(a,x,i,lock)+'</div></div>';}).join("")+
    (lock?'':'<button class="btn ghost sm lst-add" data-a="dp-add" data-v="'+h(a.id)+'">+ Add subpoint</button>')+'</div>';
@@ -1480,7 +1482,7 @@ function agendaCard(m,a,closed){
   var tks=S.tasks.filter(function(t){return t.agendaId===a.id&&!(t.sub&&sids.indexOf(t.sub)>=0);});
   var approved=m.agendaStatus==="Approved", now=approved&&!closed&&m.current===a.id;
   var cls="ag"+(a.done?" done":"")+(a.carried?" carried":"")+(now?" now":"");
-  U.agOpen=U.agOpen||{};var isOpen=Object.prototype.hasOwnProperty.call(U.agOpen,a.id)?U.agOpen[a.id]:(now||!a.title||!!(U.focus&&U.focus[1]===a.id));if(!isOpen)cls+=" collapsed";
+  U.agOpen=U.agOpen||{};var isOpen=Object.prototype.hasOwnProperty.call(U.agOpen,a.id)?U.agOpen[a.id]:(now||!a.title||!!(U.focus&&U.focus[1]===a.id));if(!isOpen)cls+=" collapsed";if(a.defer)cls+=" deferred";
   var nSub=(a.disc||[]).filter(function(x){return x.p;}).length,nRes=(a.resolutions||[]).filter(Boolean).length,nTk=S.tasks.filter(function(t){return t.agendaId===a.id;}).length,nPj=a.projectIds.length;
   var agSum='<span class="ag-sum">'+[nSub?nSub+" subpoint"+(nSub>1?"s":""):"",nRes?nRes+" resolution"+(nRes>1?"s":""):"",nTk?nTk+" task"+(nTk>1?"s":""):"",nPj?nPj+" project"+(nPj>1?"s":""):"",a.owner?pname(a.owner):""].filter(Boolean).map(h).join(" · ")+'</span>';
   var agCar='<button class="ag-car" data-a="ag-tog" data-v="'+a.id+'" data-o="'+(isOpen?1:0)+'" aria-expanded="'+isOpen+'" title="'+(isOpen?"Collapse":"Open")+' this item">'+(isOpen?"▾":"▸")+'</button>';
@@ -1489,7 +1491,7 @@ function agendaCard(m,a,closed){
    '<input type="checkbox" class="tick" data-e="agenda" data-id="'+a.id+'" data-f="done" data-r="1" aria-label="Done: '+h(a.title)+'"'+(a.done?" checked":"")+(lock?" disabled":"")+'>'+
    (lock||MODE==="readonly"?'<span class="idtag">'+a.id+'</span>':'<span class="idtag grip" draggable="true" data-drag="ag|'+a.id+'" title="Drag to move this item (also between Unfinished business, the agenda and Other matters)">⠿ '+a.id+'</span>')+
    '<input class="f title ag-title" data-e="agenda" data-id="'+a.id+'" data-f="title" value="'+h(a.title)+'" placeholder="Agenda item" aria-label="Agenda item title">'+
-   '<span class="ag-tools">'+agSum+(now?chip("Now discussing","green"):"")+(a.addedLater?chip("Added at meeting","blue"):"")+(approved&&!closed&&!now&&!a.done&&!a.carried?'<button class="btn ghost sm" data-a="take-up" data-v="'+a.id+'">Take up now</button>':"")+(a.carried?chip("Carried to "+a.carriedTo,"amber"):"")+(!lock?'<button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="-1" title="Move up"'+(idx===0?" disabled":"")+'>↑</button><button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="1" title="Move down"'+(idx===grp.length-1?" disabled":"")+'>↓</button>'+delBtn("agenda:"+a.id):"")+agCar+'</span></div><div class="ag-body">';
+   '<span class="ag-tools">'+(a.defer?chip("Deferred to the next meeting","amber"):'')+agSum+(!lock?'<label class="defer-t" title="Keep this item for the next meeting: it is left out of this meeting’s agenda and minutes, and moves to the next meeting when this one is closed"><input type="checkbox" data-e="agenda" data-id="'+a.id+'" data-f="defer" data-r="1"'+(a.defer?" checked":"")+'> Defer</label>':'')+(now?chip("Now discussing","green"):"")+(a.addedLater?chip("Added at meeting","blue"):"")+(approved&&!closed&&!now&&!a.done&&!a.carried?'<button class="btn ghost sm" data-a="take-up" data-v="'+a.id+'">Take up now</button>':"")+(a.carried?chip("Carried to "+a.carriedTo,"amber"):"")+(!lock?'<button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="-1" title="Move up"'+(idx===0?" disabled":"")+'>↑</button><button class="btn ghost sm" data-a="mv" data-v="'+a.id+'" data-d="1" title="Move down"'+(idx===grp.length-1?" disabled":"")+'>↓</button>'+delBtn("agenda:"+a.id):"")+agCar+'</span></div><div class="ag-body">';
   if(a.carriedFrom)s+='<div class="from">Carried from '+h(a.carriedFrom)+'</div>';
   s+='<div class="ag-sub">'+
    '<label class="lab">Responsible'+sel("agenda",a.id,"owner",peopleOpts(a.owner),{cls:a.owner?"":"unset"})+'</label>'+
@@ -1917,8 +1919,8 @@ function itemMinutes(a,letter){
   var info=[];if(a.owner)info.push("Presented by "+h(pname(a.owner)));if(a.carriedFrom)info.push("Carried from "+h(a.carriedFrom));if(a.addedLater)info.push("Added during the meeting");
   if(info.length)s+='<p class="small">'+info.join(" · ")+'</p>';
   var decs=projs;
-  var nodeOut=function(x){return {f:!!x.fu,mv:x.mv||"",sc:x.sc||"",p:x.p||"",r:(x.r||[]).filter(Boolean),t:subTasks(a,x),k:(x.kids||[]).map(nodeOut).filter(function(c){return c.p||c.r.length||c.t.length;})};};
-  var dd=(a.disc||[]).map(nodeOut).filter(function(x){return x.p||x.r.length||x.t.length||x.k.length;});
+  var nodeOut=function(x){return {f:!!x.fu,mv:x.mv||"",sc:x.sc||"",p:x.p||"",r:(x.r||[]).filter(Boolean),t:subTasks(a,x),k:(x.kids||[]).filter(function(c){return !c.defer;}).map(nodeOut).filter(function(c){return c.p||c.r.length||c.t.length;})};};
+  var dd=(a.disc||[]).filter(function(x){return !x.defer;}).map(nodeOut).filter(function(x){return x.p||x.r.length||x.t.length||x.k.length;});
   var anyRes=dd.some(function(x){return x.r.length||x.k.some(function(c){return c.r.length;});});
   if(dd.length){
     if(anyRes&&a.motionBy)s+='<p class="res" style="margin-bottom:2px">On motion of '+h(pname(a.motionBy))+(a.secondedBy?', duly seconded by '+h(pname(a.secondedBy)):'')+', the body resolved as follows:</p>';
@@ -1956,7 +1958,7 @@ function docMinutes(m){
   B.quorum='<p>'+(tot?'The '+h(m.secRole||"Secretary")+' noted that '+pres.length+' of '+tot+' '+(m.type==="General Membership Meeting"?"expected attendees":"officers")+' were present'+(m.quorum==="Declared"?', and the presiding officer declared the presence of a quorum.':m.quorum==="Not declared"?'; no quorum was declared.':'.'):'<span class="tbd">Attendance not yet recorded.</span>')+'</p>';
   B.agenda='<p>'+(m.agendaStatus==="Approved"?(m.agendaMovedBy?'On motion of '+h(pname(m.agendaMovedBy))+(m.agendaSecondedBy?', duly seconded by '+h(pname(m.agendaSecondedBy)):'')+', the':'The')+' agenda was approved'+(m.agendaNote?' with the following amendment(s): '+h(m.agendaNote)+'.':' as presented.'):'<span class="tbd">The agenda has not yet been approved.</span>')+'</p>';
   B.prev=m.prevMinutes?'<p>'+rt(m.prevMinutes)+'</p>':null;
-  var ub=m.agenda.filter(function(a){return itemSec(a)==="unfinished";}),reg=m.agenda.filter(function(a){return itemSec(a)==="business";}),oth=m.agenda.filter(function(a){return itemSec(a)==="others";});
+  var ub=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="unfinished";}),reg=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="business";}),oth=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="others";});
   B.unfinished=ub.length?ub.map(function(a,i){return itemMinutes(a,letterOf(i));}).join(""):null;
   B.business=reg.length?reg.map(function(a,i){return itemMinutes(a,letterOf(i));}).join(""):'<p class="none">No agenda items.</p>';
   var om=(m.others||[]).filter(Boolean);
@@ -1979,9 +1981,9 @@ function docAgenda(m){
     if(projs.length)info.push("Project"+(projs.length>1?"s":"")+": "+projs.map(function(p){return p.id+" "+(p.name?h(p.name):"Untitled");}).join("; "));
     if(a.carriedFrom)info.push("Carried from "+h(a.carriedFrom));if(a.addedLater)info.push("Added during the meeting");
     return '<div class="item"><div class="item-h"><span class="lt">'+letterOf(i)+'.</span><span>'+(a.title?h(a.title):'<span class="tbd">Untitled item</span>')+'</span></div><div class="body"><p class="small">'+info.join(" · ")+'</p>'+
-      (function(){var sp=(a.disc||[]).filter(function(x){return x.p||(x.kids||[]).some(function(c){return c.p;});});return sp.length?'<ol class="dr">'+sp.map(function(x){var kp=(x.kids||[]).map(function(c){return c.p;}).filter(Boolean);return '<li>'+rt(x.p)+(kp.length?'<ol class="dr2">'+kp.map(function(p){return '<li>'+rt(p)+'</li>';}).join("")+'</ol>':'')+'</li>';}).join("")+'</ol>':'';})()+'</div></div>';
+      (function(){var sp=(a.disc||[]).filter(function(x){return !x.defer;}).filter(function(x){return x.p||(x.kids||[]).some(function(c){return c.p;});});return sp.length?'<ol class="dr">'+sp.map(function(x){var kp=(x.kids||[]).filter(function(c){return !c.defer;}).map(function(c){return c.p;}).filter(Boolean);return '<li>'+rt(x.p)+(kp.length?'<ol class="dr2">'+kp.map(function(p){return '<li>'+rt(p)+'</li>';}).join("")+'</ol>':'')+'</li>';}).join("")+'</ol>':'';})()+'</div></div>';
   }
-  var ubA=m.agenda.filter(function(a){return itemSec(a)==="unfinished";}),regA=m.agenda.filter(function(a){return itemSec(a)==="business";}),othA=m.agenda.filter(function(a){return itemSec(a)==="others";});
+  var ubA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="unfinished";}),regA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="business";}),othA=m.agenda.filter(function(a){return !a.defer&&itemSec(a)==="others";});
   var aom=(m.others||[]).filter(Boolean),aan=(m.annc||[]).filter(Boolean);
   var BA={call:"",quorum:"",agenda:"",prev:S.meetings.some(function(x){return x.id!==m.id&&x.type===m.type&&x.status==="Closed";})?"":null,
     unfinished:ubA.length?ubA.map(it).join(""):null,business:regA.length?regA.map(it).join(""):'<p class="none">No agenda items yet.</p>',
@@ -1989,7 +1991,7 @@ function docAgenda(m){
     annc:aan.length?'<ul class="pts">'+aan.map(function(x){return '<li>'+rt(x)+'</li>';}).join("")+'</ul>':null,next:null,adjourn:""};
   var TA={call:"Call to Order",quorum:"Determination of Quorum",agenda:"Approval of the Agenda",prev:"Approval of the Previous Minutes",unfinished:"Matters Arising / Unfinished Business",business:ubA.length?"New Business":"Matters for Discussion",others:"Other Matters",annc:"Announcements",adjourn:"Adjournment"};
   var secs=[];secPlan(m).forEach(function(s){if(secOff(m,s))return;if(s.custom){if(!s.t&&!s.x)return;secs.push([s.t||"Untitled section",s.x?'<div class="rt">'+rt(s.x)+'</div>':""]);return;}if(BA[s.k]==null)return;secs.push([s.t||TA[s.k],BA[s.k]]);});
-  var mins=m.agenda.reduce(function(s,a){return s+(+a.mins||0);},0);
+  var mins=m.agenda.reduce(function(s,a){return s+(a.defer?0:(+a.mins||0));},0);
   var body=(approved?'<p class="small" style="text-align:center">Approved '+(m.agendaMovedBy?'on motion of '+h(pname(m.agendaMovedBy))+(m.agendaSecondedBy?', seconded by '+h(pname(m.agendaSecondedBy)):''):'by the body')+(m.agendaNote?'; amendments: '+h(m.agendaNote):'')+'.</p>':'')+
    '<h3>Order of Business</h3>'+
    secs.map(function(s,i){return '<h3><span class="rn">'+(ROMAN[i]||String(i+1))+'.</span>'+h(s[0])+'</h3>'+(s[1]?'<div class="sec-b">'+s[1]+'</div>':'');}).join("")+
@@ -2134,6 +2136,7 @@ app.addEventListener("change",function(ev){
   if(el.dataset&&el.dataset.smv){if(MODE==="readonly")return;var mvp=el.dataset.smv.split("|"),mva=agendaItem(mvp[0]);if(mva){var mvn=discNodes(mva).filter(function(x){return x.id===mvp[1];})[0];if(mvn){mvn[mvp[2]]=el.value;markDirty();render();}}return;}
   if(el.dataset&&el.dataset.sgf){if(MODE==="readonly")return;var sgp2=el.dataset.sgf.split("|"),sgm2=meeting(sgp2[0]);if(sgm2){var sgo2=signsMat(sgm2)[+sgp2[1]];if(sgo2){sgo2[sgp2[2]]=el.value;markDirty();render();}}return;}
   if(el.dataset&&el.dataset.sx)return;
+  if(el.dataset&&el.dataset.dfr){if(MODE==="readonly")return;var dq=el.dataset.dfr.split("|"),da2=agendaItem(dq[0]);if(!da2)return;var dn=discNodes(da2).filter(function(x){return x.id===dq[1];})[0];if(dn){[dn].concat(dn.kids||[]).forEach(function(z){z.defer=el.checked;z.fu=el.checked;});markDirty();render();}return;}
   if(el.dataset&&el.dataset.fu){if(MODE==="readonly")return;var fp=el.dataset.fu.split("|"),fa=agendaItem(fp[0]);if(!fa)return;var fnd=discNodes(fa).filter(function(x){return x.id===fp[1];})[0];if(fnd){fnd.fu=el.checked;markDirty();render();}return;}
   if(el.id==="importf"){var file=el.files&&el.files[0];if(!file)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!d.projects||!d.meetings)throw 0;S=d;normalize();markDirty();banner={kind:"info",text:"Imported "+file.name+"."};render();}catch(x){banner={kind:"warn",text:"That file isn't a tracker export. Choose a .json file made with Export data."};render();}};r.readAsText(file);return;}
   if(el.dataset.link){
@@ -2243,12 +2246,12 @@ function del(key){
 }
 function closeMeeting(mid){
   var m=meeting(mid);if(!m)return;
-  var open=m.agenda.filter(function(a){return !a.done;});
+  var open=m.agenda.filter(function(a){return !a.done||a.defer;});
   if(open.length){
     var sel=document.getElementById("carryto"),tid=sel?sel.value:"__new",t=tid==="__new"?newMeeting(m.type):meeting(tid);
     if(tid==="__new")t.createdByClose=m.id;
     open.forEach(function(a){
-      var n=newAgenda(t,a.title,{projectIds:a.projectIds.slice(),schedFor:a.schedFor||"",pdec:JSON.parse(JSON.stringify(a.pdec||{})),owner:a.owner,mins:a.mins,outcome:a.outcome,points:(a.points||[]).slice(),resolutions:(a.resolutions||[]).slice(),disc:JSON.parse(JSON.stringify(a.disc||[])),carriedFrom:a.id});
+      var n=newAgenda(t,a.title,{projectIds:a.projectIds.slice(),schedFor:a.schedFor||"",pdec:JSON.parse(JSON.stringify(a.pdec||{})),owner:a.owner,mins:a.mins,outcome:a.outcome,points:(a.points||[]).slice(),resolutions:(a.resolutions||[]).slice(),disc:JSON.parse(JSON.stringify(a.disc||[])),carriedFrom:a.id});discNodes(n).forEach(function(z){delete z.defer;});
       var ub=t.agenda.filter(function(x){return x.carriedFrom;}).length;
       t.agenda.splice(t.agenda.indexOf(n),1);t.agenda.splice(ub-1,0,n);
       a.carried=true;a.carriedTo=n.id;
