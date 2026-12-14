@@ -748,61 +748,38 @@ PERFORMANCE OF THIS SOFTWARE.
 })();
 </script>
 <script id="hub-invite-js">
-/* Hub add-on: "✉ Invite members" on each post card in Programs & Events (admins and editors only - the same people who see "✎ Edit").
-   Opens a Gmail compose window (no automatic sending, so the chapter mailbox quota is not used up):
-     Bcc = e-mail addresses of active and renewing members, read at click time with the signed-in user's own session
-           (no address is stored in this file - the repo is public)
-     Subject / body = formal invitation built from the post.
-   Registration link: the post's own registration_link; else register.html#event=<id> when ticketing is open for it; else the Hub address. */
+/* Hub add-on: "✉ Invite members" on each dated post card in Programs & Events (people who can edit posts see the button; the
+   database lets only Hub admins send).
+   Click -> a pop-up states how many active members will receive a PERSONAL e-mail ("Dear <name>,") and how much of today's
+   e-mail allowance is used -> "Send invitations" queues one e-mail per active member through the database function
+   hub_invite_members (sql/patches/hub-event-invitation.sql); the chapter mailbox sender delivers them. A member is never
+   invited twice to the same event. No e-mail address is read or stored by this page. */
 (function () {
   'use strict';
   var API = 'https://cpumktocfhbnzocyztlb.supabase.co';
   var KEY = 'sb_publishable_un5TqUZ6gEcFtulfGlh-Jg_D8Q6jWrC';   // publishable key only (public by design)
-  var MAX_URL = 7000;                                             // longer than this: addresses go to the clipboard instead
-  var STATUSES = 'active,pending_renewal';
 
-  function dash(v) { v = v == null ? '' : String(v).trim(); return v === '' ? '—' : v; }
-  function fmtDate(iso) {
-    if (!iso) return '—';
-    var d = new Date(iso); if (isNaN(d)) return '—';
-    return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  /** the confirmation text lines for a preview {members, already_invited, to_send, daily_cap, used_today, allowance_left, waiting} */
+  function describe(p) {
+    var L = [], n = Number(p.to_send) || 0, have = Number(p.already_invited) || 0, tot = Number(p.members) || 0;
+    if (tot === 0) { L.push('There are no active members with an e-mail address.'); return { lines: L, canSend: false }; }
+    if (n === 0) { L.push('All ' + plural(tot, 'active member has', 'active members have') + ' already been invited to this event.'); return { lines: L, canSend: false }; }
+    L.push('Send a personal e-mail to ' + plural(n, 'active member', 'active members') + '.');
+    if (have > 0) L.push(plural(have, 'member who was', 'members who were') + ' already invited will be skipped.');
+    L.push('Today’s e-mail allowance used: ' + (Number(p.used_today) || 0) + ' of ' + (Number(p.daily_cap) || 0) + '.');
+    if (Number(p.waiting) > 0) L.push(plural(Number(p.waiting), 'e-mail', 'e-mails') + ' will wait and be sent automatically once the daily allowance renews.');
+    return { lines: L, canSend: true };
   }
-  function fmtTime(iso) {
-    if (!iso) return '';
-    var d = new Date(iso); if (isNaN(d)) return '';
-    var t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh', hour12: false });
-    return t === '00:00' ? '' : t;   // midnight means "no time set"
+  function resultText(r) {
+    var q = Number(r.queued) || 0;
+    return q === 0 ? 'No invitations were queued.' : plural(q, 'invitation', 'invitations') + ' queued. They are sent shortly from the chapter mailbox.';
   }
-  function validEmails(rows) {
-    var seen = {}, out = [];
-    (rows || []).forEach(function (r) {
-      var e = String(r && r.email || '').trim().toLowerCase();
-      if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e) && !seen[e]) { seen[e] = 1; out.push(e); }
-    });
-    return out;
-  }
-  function link(post, openIds, base) {
-    var own = String(post.registration_link || '').trim();
-    if (/^https:\/\//i.test(own)) return own;
-    if ((openIds || []).indexOf(post.id) >= 0) return base + 'register.html#event=' + post.id;
-    return base;
-  }
-  function fee(post) { var n = Number(post.fee_sar) || 0; return n > 0 ? 'SAR ' + n : 'Free'; }
-  function subject(post) { return 'Invitation: ' + String(post.title || '').trim(); }
-  function body(post, url) {
-    var t = fmtTime(post.event_date), L = [];
-    L.push('Dear Members,', '', 'The PICPA Western Region – Jeddah Chapter cordially invites you to:', '', String(post.title || '').trim(), '');
-    L.push('Date: ' + fmtDate(post.event_date));
-    if (t) L.push('Time: ' + t);
-    L.push('Venue: ' + dash(post.venue));
-    if (Number(post.cpd_units) > 0) L.push('CPD units: ' + post.cpd_units);
-    L.push('Fee: ' + fee(post));
-    L.push('', 'Registration: ' + url, '', 'We look forward to seeing you.', '', 'PICPA Western Region – Jeddah Chapter');
-    return L.join('\n');
-  }
-  function gmailUrl(bcc, su, bd) {
-    return 'https://mail.google.com/mail/?view=cm&fs=1' + (bcc.length ? '&bcc=' + encodeURIComponent(bcc.join(',')) : '') +
-      '&su=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(bd);
+  function errorText(status, body) {
+    var m = body && (body.message || body.error_description || body.error) || '';
+    if (status === 401 || /JWT|expired/i.test(m)) return 'Please sign in again.';
+    if (body && body.code === '42501' || status === 403) return 'Only Hub admins can send invitations.';
+    return m && m.length < 140 ? m : 'The invitation could not be prepared. Please try again.';
   }
 
   // ---- browser part -------------------------------------------------------------------------------------------
@@ -812,64 +789,87 @@ PERFORMANCE OF THIS SOFTWARE.
         var k = localStorage.key(i);
         if (/^sb-.*-auth-token$/.test(k) || k === 'supabase.auth.token') {
           var j = JSON.parse(localStorage.getItem(k) || 'null');
-          var s = j && (j.access_token ? j : (j.currentSession || (j.session)));
+          var s = j && (j.access_token ? j : (j.currentSession || j.session));
           if (s && s.access_token) return s.access_token;
         }
       }
     } catch (e) {}
     return '';
   }
-  function get(path, tk) {
-    return fetch(API + path, { headers: { apikey: KEY, Authorization: 'Bearer ' + tk } }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+  function call(path, tk, opts) {
+    opts = opts || {};
+    var h = { apikey: KEY, Authorization: 'Bearer ' + tk };
+    if (opts.body) h['Content-Type'] = 'application/json';
+    return fetch(API + path, { method: opts.method || 'GET', headers: h, body: opts.body }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.msg = errorText(r.status, j); throw e; }
+        return j;
+      });
     });
   }
-  function rpc(name, tk) {
-    return fetch(API + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: '{}' })
-      .then(function (r) { return r.ok ? r.json() : []; }, function () { return []; });
+  function rpc(id, send, tk) {
+    return call('/rest/v1/rpc/hub_invite_members', tk, { method: 'POST', body: JSON.stringify({ p_announcement: id, p_send: !!send }) });
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function dialog(title, sub, lines, buttons) {
+    var ov = el('div', 'overlay hub-invite-ov'), md = el('div', 'modal'), mh = el('div', 'mh'), mb = el('div', 'mb'), mf = el('div', 'mf');
+    md.setAttribute('role', 'dialog'); md.setAttribute('aria-modal', 'true'); md.setAttribute('aria-label', title);
+    mh.appendChild(el('h4', '', title));
+    var x = el('button', 'x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); mh.appendChild(x);
+    if (sub) { var s = el('p', '', sub); s.style.fontWeight = '600'; mb.appendChild(s); }
+    lines.forEach(function (t) { mb.appendChild(el('p', '', t)); });
+    mf.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;padding:var(--s4,16px) var(--s6,24px)';
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    x.addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    buttons.forEach(function (b) {
+      var bt = el('button', 'btn sm ' + (b.primary ? 'primary' : 'ghost'), b.label); bt.type = 'button';
+      bt.addEventListener('click', function () { b.run ? b.run(bt, close) : close(); });
+      mf.appendChild(bt);
+    });
+    md.appendChild(mh); md.appendChild(mb); md.appendChild(mf); ov.appendChild(md); document.body.appendChild(ov);
+    return { close: close, body: mb, foot: mf };
   }
   function note(btn, msg) {
     var old = btn.getAttribute('data-label') || btn.textContent;
     btn.setAttribute('data-label', old); btn.textContent = msg;
     setTimeout(function () { btn.textContent = old; btn.disabled = false; }, 4000);
   }
+  function fmtDate(iso) {
+    var d = iso ? new Date(iso) : null; if (!d || isNaN(d)) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
+  }
   function invite(card, btn) {
-    var tk = token(), title = (card.querySelector('h4') || {}).textContent;
+    var tk = token(), title = ((card.querySelector('h4') || {}).textContent || '').trim();
     if (!tk || !title) { note(btn, 'Please sign in again'); return; }
     btn.disabled = true; btn.textContent = 'Preparing…';
-    var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
-    Promise.all([
-      get('/rest/v1/announcements?select=id,title,event_date,venue,cpd_units,fee_sar,registration_link&title=eq.' + encodeURIComponent(title.trim()) + '&order=event_date.desc&limit=5', tk),
-      get('/rest/v1/members?select=email&membership_status=in.(' + STATUSES + ')', tk),
-      rpc('ticketing_list_open_events', tk)
-    ]).then(function (res) {
-      var posts = res[0] || [], post = posts[0];
-      if (!post) throw new Error('post');
-      var open = (Array.isArray(res[2]) ? res[2] : []).map(function (x) { return x.announcement_id; });
-      var bcc = validEmails(res[1]), url = link(post, open, base), su = subject(post), bd = body(post, url);
-      var full = gmailUrl(bcc, su, bd);
-      if (full.length > MAX_URL) {
-        var text = bcc.join(', ');
-        try { navigator.clipboard.writeText(text); } catch (e) {}
-        window.open(gmailUrl([], su, bd), '_blank', 'noopener');
-        note(btn, 'Addresses copied: paste into Bcc');
-      } else {
-        window.open(full, '_blank', 'noopener');
-        note(btn, bcc.length + ' members in Bcc');
-      }
-    }).catch(function () { note(btn, 'Could not prepare the invitation'); });
+    call('/rest/v1/announcements?select=id,title,event_date&title=eq.' + encodeURIComponent(title) + '&order=event_date.desc&limit=1', tk).then(function (rows) {
+      var post = rows && rows[0]; if (!post) { var e = new Error('post'); e.msg = 'This post could not be found.'; throw e; }
+      return rpc(post.id, false, tk).then(function (p) {
+        btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || '✉ Invite members';
+        var d = describe(p), sub = (p.title || post.title) + (post.event_date ? ' · ' + fmtDate(post.event_date) : '');
+        var buttons = [{ label: d.canSend ? 'Cancel' : 'Close' }];
+        if (d.canSend) buttons.push({ label: 'Send invitations', primary: true, run: function (b, close) {
+          b.disabled = true; b.textContent = 'Sending…';
+          rpc(post.id, true, tk).then(function (r) { close(); dialog('Invite members', sub, [resultText(r)], [{ label: 'Close', primary: true }]); },
+            function (er) { close(); dialog('Invite members', sub, [er.msg || 'The invitations could not be queued.'], [{ label: 'Close', primary: true }]); });
+        } });
+        dialog('Invite members', sub, d.lines, buttons);
+      });
+    }).catch(function (er) {
+      btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || '✉ Invite members';
+      dialog('Invite members', '', [(er && er.msg) || 'The invitation could not be prepared. Please try again.'], [{ label: 'Close', primary: true }]);
+    });
   }
   function setup() {
     [].forEach.call(document.querySelectorAll('.card.post .actions'), function (act) {
       if (act.querySelector('.hub-invite-btn')) return;
       var edit = [].some.call(act.querySelectorAll('button'), function (b) { return /^✎\s*Edit/.test(b.textContent.trim()); });
       if (!edit) return;   // only people who can edit posts
-      var card = act.closest('.card.post');
-      var cat = card.querySelector('.meta'); // announcements / news / projects have no registration: skip when there is no date
-      if (!cat || !/🗓/.test(cat.textContent)) return;
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ghost sm hub-invite-btn'; b.textContent = '✉ Invite members';
+      var card = act.closest('.card.post'), meta = card.querySelector('.meta');
+      if (!meta || !/🗓/.test(meta.textContent)) return;   // announcements / news without a date are not invited to
+      var b = el('button', 'btn ghost sm hub-invite-btn', '✉ Invite members'); b.type = 'button'; b.setAttribute('data-label', '✉ Invite members');
       b.addEventListener('click', function () { invite(card, b); });
       act.appendChild(b);
     });
@@ -882,7 +882,7 @@ PERFORMANCE OF THIS SOFTWARE.
     }).observe(document.documentElement, { childList: true, subtree: true });
     try { setup(); } catch (e) {}
   }
-  if (typeof module === 'object' && module.exports) module.exports = { validEmails: validEmails, link: link, body: body, subject: subject, gmailUrl: gmailUrl, fee: fee };
+  if (typeof module === 'object' && module.exports) module.exports = { describe: describe, resultText: resultText, errorText: errorText };
 })();
 </script>
 </body>
