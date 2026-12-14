@@ -867,6 +867,8 @@ PERFORMANCE OF THIS SOFTWARE.
       if (act.querySelector('.hub-invite-btn')) return;
       var edit = [].some.call(act.querySelectorAll('button'), function (b) { return /^✎\s*Edit/.test(b.textContent.trim()); });
       if (!edit) return;   // only people who can edit posts
+      var live = [].some.call(act.querySelectorAll('button'), function (b) { return /^Unpublish$/.test(b.textContent.trim()); });
+      if (!live) return;   // a draft ("Publish" button, hidden from members) is not invited to
       var card = act.closest('.card.post'), meta = card.querySelector('.meta');
       if (!meta || !/🗓/.test(meta.textContent)) return;   // announcements / news without a date are not invited to
       var b = el('button', 'btn ghost sm hub-invite-btn', '✉ Invite members'); b.type = 'button'; b.setAttribute('data-label', '✉ Invite members');
